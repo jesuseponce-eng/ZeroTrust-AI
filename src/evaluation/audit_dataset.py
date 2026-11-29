@@ -43,7 +43,7 @@ print("\n=== AUDITORIA DEL DATASET ===")
 print("\nDimensiones:", df.shape)
 
 print("\nColumnas:")
-print(df.columns.tolist())
+print(df.columns)
 
 
 # ==========================================================
@@ -71,6 +71,42 @@ print(df.duplicated().sum())
 
 print("\nRegistros duplicados en las features:")
 print(df.duplicated(subset=FEATURES).sum())
+
+#------
+print("\n=== INVESTIGACION DE DUPLICADOS ===")
+
+# Identify rows with the same features
+duplicated_features = df[
+    df.duplicated(subset=FEATURES, keep=False)
+].copy()
+
+print("Filas involucradas en duplicados:")
+print(len(duplicated_features))
+
+# Prove if the same features have different targets
+label_variation = (
+    duplicated_features
+    .groupby(FEATURES)["label"]
+    .nunique()
+)
+
+conflicting_groups = label_variation[label_variation > 1]
+
+print("\nGrupos con características idénticas y etiquetas diferentes:")
+print(len(conflicting_groups))
+
+# Show examples of possible conflicts
+if not conflicting_groups.empty:
+    print("\nEjemplos:")
+    print(
+        duplicated_features[
+            duplicated_features.set_index(FEATURES).index.isin(
+                conflicting_groups.index
+            )
+        ][FEATURES + ["scenario_type", "label"]]
+    )
+else:
+    print("No se encontraron etiquetas contradictorias.")
 
 
 # ==========================================================
