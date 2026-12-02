@@ -17,8 +17,9 @@ class RiskEngine:
     def evaluate(
         self,
         detection: dict[str, Any],
-        features: dict[str, Any],
-        context: dict[str, Any]
+        features: dict[str, Any], 
+        context: dict[str, Any],
+        graph_context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
 
         required_detection = [
@@ -93,6 +94,81 @@ class RiskEngine:
 
         score = 0
         reasons = []
+
+        # ======================================================
+        # 2.1 Graph Context Risk Contribution
+        # ======================================================
+
+        if graph_context is not None:
+
+            required_graph_fields = [
+                "potential_reachable",
+                "authorized_reachable",
+                "critical_path_exposure",
+                "critical_assets_reachable",
+                "shortest_path_hops"
+            ]
+
+            for field in required_graph_fields:
+
+                if field not in graph_context:
+                    raise ValueError(
+                        f"Falta el dato del grafo: {field}"
+                    )
+
+            if (
+                not isinstance(graph_context["potential_reachable"], bool)
+                or not isinstance(graph_context["authorized_reachable"], bool)
+                or not isinstance(graph_context["critical_path_exposure"], bool)
+            ):
+                raise TypeError(
+                    "Los indicadores del grafo deben ser booleanos."
+                )
+
+            critical_assets = graph_context["critical_assets_reachable"]
+
+            if not isinstance(critical_assets, list):
+                raise TypeError(
+                    "critical_assets_reachable debe ser una lista."
+                )
+
+            if graph_context["critical_path_exposure"]:
+
+                reasons.append(
+                    "El dispositivo tiene una ruta potencial hacia "
+                    "uno o mas activos criticos."
+                )
+
+                if critical_assets:
+
+                    reasons.append(
+                        "Activos criticos alcanzables: "
+                        + ", ".join(critical_assets)
+                    )
+
+                if (
+                    features["db01_attempt_count"] == 0
+                    and "DB-01" in critical_assets
+                ):
+
+                    score += 10
+
+                    reasons.append(
+                        "Exposicion adicional a DB-01 mediante "
+                        "la topologia de red."
+                    )
+
+            if (
+                graph_context["potential_reachable"]
+                and not graph_context["authorized_reachable"]
+            ):
+
+                reasons.append(
+                    "Existe una ruta potencial, pero no una ruta "
+                    "completamente autorizada hacia el destino."
+                )
+
+
 
         if detection["rf_prediction"] == 1:
             score += 20
