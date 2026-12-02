@@ -1,6 +1,4 @@
-
 from pathlib import Path
-
 import joblib
 import numpy as np
 import pandas as pd
@@ -53,7 +51,6 @@ TARGET = "label"
 # ==========================================================
 
 def extract_predictive_model(artifact):
-    """Extract the trained estimator from a saved artifact."""
 
     if hasattr(artifact, "predict"):
         return artifact
@@ -200,7 +197,6 @@ def calculate_shap_values(model, sample):
 
         if shap_values.ndim == 3:
 
-            # Supports both common 3D SHAP layouts.
             if shap_values.shape[1] == len(FEATURES):
 
                 selected_values = shap_values[
@@ -299,21 +295,9 @@ if __name__ == "__main__":
 
     print("\n=== EXPLICABILIDAD CON SHAP ===")
 
-    # ==========================================================
-    # 7.1 Load Resources
-    # ==========================================================
-
     model, df = load_resources()
 
-    # ==========================================================
-    # 7.2 Select Sample
-    # ==========================================================
-
     sample = select_sample(df)
-
-    # ==========================================================
-    # 7.3 Generate Model Prediction
-    # ==========================================================
 
     prediction = model.predict(sample)[0]
 
@@ -322,10 +306,6 @@ if __name__ == "__main__":
     suspicious_probability = model.predict_proba(
         sample
     )[0][class_index]
-
-    # ==========================================================
-    # 7.4 Calculate SHAP Explanation
-    # ==========================================================
 
     shap_values, base_value = calculate_shap_values(
         model,
@@ -337,10 +317,6 @@ if __name__ == "__main__":
         shap_values
     )
 
-    # ==========================================================
-    # 7.5 Save Explanation
-    # ==========================================================
-
     OUTPUT_DIR.mkdir(
         parents=True,
         exist_ok=True
@@ -350,10 +326,6 @@ if __name__ == "__main__":
         OUTPUT_PATH,
         index=False
     )
-
-    # ==========================================================
-    # 7.6 Display Results
-    # ==========================================================
 
     print("\n=== RESULTADOS DEL MODELO ===")
 
