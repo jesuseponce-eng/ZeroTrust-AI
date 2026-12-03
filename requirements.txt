@@ -4,3 +4,5 @@ scikit-learn
 joblib
 networkx
 shap
+streamlit
+altair
