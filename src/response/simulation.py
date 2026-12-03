@@ -1,18 +1,16 @@
-
 import csv
 import json
-
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
-
 from src.response.policies import ResponsePolicy
 
 
 ALERT_FIELDS = [
     "alert_id",
+    "scenario_id",
     "created_at",
     "user_id",
     "src_device",
@@ -74,18 +72,103 @@ class ResponseSimulator:
         self.simulated_restrictions: dict[
             tuple[str, str], set[str]
         ] = {}
+        self._load_existing_state()
 
     @staticmethod
     def _timestamp() -> str:
         return datetime.now(timezone.utc).isoformat(
             timespec="seconds"
         )
+    
+    # ==========================================================
+    # 1.1 RESTORE PREVIOUS SIMULATION STATE
+    # ==========================================================
+
+    @staticmethod
+    def _parse_bool(value: Any) -> bool:
+
+        if isinstance(value, bool):
+            return value
+
+        return str(value).strip().lower() in (
+            "true",
+            "1",
+            "yes"
+        )
+
+
+    def _load_existing_state(self) -> None:
+
+        if not self.alerts_file.exists():
+            return
+
+        with open(
+            self.alerts_file,
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            reader = csv.DictReader(file)
+
+            for row in reader:
+
+                alert_id = row.get("alert_id")
+
+                if not alert_id:
+                    continue
+
+                try:
+                    reasons = json.loads(
+                        row.get("reasons") or "[]"
+                    )
+                except json.JSONDecodeError:
+                    reasons = []
+
+                row["reasons"] = reasons
+
+                try:
+                    row["risk_score"] = float(
+                        row.get("risk_score") or 0
+                    )
+                except (TypeError, ValueError):
+                    row["risk_score"] = 0.0
+
+                for field in (
+                    "access_authorized",
+                    "requires_review",
+                    "simulated_restriction_active",
+                    "network_action_executed"
+                ):
+                    row[field] = self._parse_bool(
+                        row.get(field, False)
+                    )
+
+                self.alerts[alert_id] = row
+
+                if row["simulated_restriction_active"]:
+
+                    restriction_key = (
+                        row["src_device"],
+                        row["destination_asset"]
+                    )
+
+                    self.simulated_restrictions.setdefault(
+                        restriction_key,
+                        set()
+                    ).add(alert_id)
+
+        print(
+            "\nAlertas anteriores recuperadas:",
+            len(self.alerts)
+        )
 
     def create_alert(
         self,
         risk_result: dict[str, Any],
         context: dict[str, Any],
-        detection: Optional[dict[str, Any]] = None
+        detection: Optional[dict[str, Any]] = None,
+        scenario_id: Optional[str] = None
     ) -> dict[str, Any]:
 
         required_context = [
@@ -146,6 +229,7 @@ class ResponseSimulator:
 
         alert = {
             "alert_id": alert_id,
+            "scenario_id": scenario_id or "",
             "created_at": self._timestamp(),
 
             "user_id": context["user_id"],
